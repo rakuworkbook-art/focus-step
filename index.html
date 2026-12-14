@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus Step</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #f1f5f4;
+  color: #203b35;
+}
+main {
+  max-width: 650px;
+  margin: auto;
+  padding: 24px 18px;
+}
+h1 { font-size: 34px; margin-bottom: 4px; }
+h2 { font-size: 20px; }
+.subtitle { color: #61756e; }
+.card {
+  background: white;
+  padding: 22px;
+  border-radius: 18px;
+  margin: 20px 0;
+  box-shadow: 0 4px 18px #00000008;
+}
+.focus {
+  background: #164e43;
+  color: white;
+}
+.focus h2 {
+  font-size: 28px;
+  overflow-wrap: anywhere;
+}
+.progress {
+  height: 14px;
+  background: #e0e9e5;
+  border-radius: 20px;
+  overflow: hidden;
+}
+#bar {
+  height: 100%;
+  background: #31a67d;
+  width: 0%;
+  transition: width .3s;
+}
+#percent {
+  font-size: 36px;
+  font-weight: bold;
+  margin: 12px 0;
+}
+button {
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 16px;
+  cursor: pointer;
+  background: #247c65;
+  color: white;
+}
+button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+input {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #c9d8d2;
+  border-radius: 10px;
+  font-size: 16px;
+  margin-bottom: 10px;
+}
+.full { width: 100%; }
+.task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0;
+  border-bottom: 1px solid #e7eeeb;
+}
+.task span {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.task button {
+  background: #e6efeb;
+  color: #245849;
+  padding: 10px;
+}
+.task input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex-shrink: 0;
+}
+.done {
+  text-decoration: line-through;
+  opacity: .5;
+}
+footer {
+  text-align: center;
+  color: #61756e;
+  font-size: 12px;
+  line-height: 1.8;
+}
+footer a { color: #247c65; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Focus Step</h1>
+  <p class="subtitle">考える負担を減らし、行動する力を増やす。</p>
+
+  <section class="card">
+    <div>タスク達成率</div>
+    <div id="percent" aria-live="polite">0%</div>
+    <div class="progress">
+      <div id="bar"></div>
+    </div>
+    <p id="count"></p>
+  </section>
+
+  <section class="card focus">
+    <div>一点集中 — 今やること</div>
+    <h2 id="current" aria-live="polite">タスクを登録しましょう</h2>
+    <button class="full" id="complete">
+      完了する ✓
+    </button>
+  </section>
+
+  <section class="card">
+    <h2>タスクを追加</h2>
+    <form id="taskForm">
+      <input id="taskInput"
+        aria-label="新しいタスク"
+        placeholder="小さな一歩を入力..."
+        maxlength="200" required>
+      <button class="full" type="submit">＋ 追加する</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>タスク一覧</h2>
+    <div id="list"></div>
+  </section>
+
+  <footer>
+    <p id="saveStatus" role="status"></p>
+    Focus Step v0.1.0<br>
+    Less thinking, more action.<br>
+    MIT License |
+    <a href="https://github.com/rakuworkbook-art/focus-step">
+      GitHub
+    </a>
+  </footer>
+</main>
+
+<script>
+const key = "focus-step-tasks-v1";
+let tasks = [];
+let storageError = false;
+
+try {
+  const saved = JSON.parse(localStorage.getItem(key) || "[]");
+  if (Array.isArray(saved)) {
+    tasks = saved.filter(t =>
+      t && typeof t.text === "string" &&
+      typeof t.done === "boolean"
+    );
+  }
+} catch (e) {
+  storageError = true;
+}
+
+const $ = id => document.getElementById(id);
+
+function save() {
+  try {
+    localStorage.setItem(key, JSON.stringify(tasks));
+    storageError = false;
+  } catch (e) {
+    storageError = true;
+  }
+  render();
+}
+
+function addTask() {
+  const text = $("taskInput").value.trim();
+  if (!text) return;
+  tasks.push({ text, done: false });
+  $("taskInput").value = "";
+  save();
+}
+
+function moveTask(i, direction) {
+  const j = i + direction;
+  if (j < 0 || j >= tasks.length) return;
+  [tasks[i], tasks[j]] = [tasks[j], tasks[i]];
+  save();
+}
+
+function render() {
+  const done = tasks.filter(t => t.done).length;
+  const percent = tasks.length
+    ? Math.round(done / tasks.length * 100)
+    : 0;
+
+  $("percent").textContent = percent + "%";
+  $("bar").style.width = percent + "%";
+  $("count").textContent =
+    done + " / " + tasks.length + " タスク完了";
+
+  const next = tasks.findIndex(t => !t.done);
+
+  $("current").textContent = next >= 0
+    ? tasks[next].text
+    : tasks.length
+      ? "すべて達成しました！"
+      : "タスクを登録しましょう";
+
+  $("complete").disabled = next < 0;
+
+  $("complete").onclick = () => {
+    if (next >= 0) {
+      tasks[next].done = true;
+      save();
+    }
+  };
+
+  const list = $("list");
+  list.replaceChildren();
+
+  tasks.forEach((task, i) => {
+    const row = document.createElement("div");
+    row.className = "task";
+
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = task.done;
+    check.setAttribute("aria-label", task.text + " の完了");
+    check.onchange = () => {
+      task.done = check.checked;
+      save();
+    };
+
+    const text = document.createElement("span");
+    text.textContent = task.text;
+    if (task.done) text.className = "done";
+
+    const up = document.createElement("button");
+    up.textContent = "↑";
+    up.setAttribute("aria-label", "上に移動");
+    up.disabled = i === 0;
+    up.onclick = () => moveTask(i, -1);
+
+    const down = document.createElement("button");
+    down.textContent = "↓";
+    down.setAttribute("aria-label", "下に移動");
+    down.disabled = i === tasks.length - 1;
+    down.onclick = () => moveTask(i, 1);
+
+    const del = document.createElement("button");
+    del.textContent = "×";
+    del.setAttribute("aria-label", task.text + " を削除");
+    del.onclick = () => {
+      if (confirm("このタスクを削除しますか？")) {
+        tasks.splice(i, 1);
+        save();
+      }
+    };
+
+    row.append(check, text, up, down, del);
+    list.appendChild(row);
+  });
+
+  $("saveStatus").textContent = storageError
+    ? "保存できません。ページを閉じると記録が失われる場合があります。"
+    : "タスクはこのブラウザ内に保存されます。";
+}
+
+$("taskForm").addEventListener("submit", e => {
+  e.preventDefault();
+  addTask();
+});
+
+render();
+</script>
+</body>
+</html>
